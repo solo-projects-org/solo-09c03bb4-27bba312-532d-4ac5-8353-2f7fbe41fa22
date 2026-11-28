@@ -1,0 +1,16 @@
+services:
+  align-web:
+    build: .
+    image: bilingual-subtitle-align:latest
+    container_name: bilingual-subtitle-align
+    ports:
+      - "8000:8000"
+    volumes:
+      - align-data:/data
+    environment:
+      DB_PATH: /data/align.db
+      SECRET_KEY: change-me-in-production
+    restart: unless-stopped
+
+volumes:
+  align-data:

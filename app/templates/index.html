@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>双语字幕分段编校台</title>
+  <style>
+    :root { --bd:#d0d7de; --bg:#f6f8fa; --blue:#0969da; --green:#1a7f37; --red:#cf222e; --amber:#9a6700; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:#1f2328; }
+    header { background:#24292f; color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+    header h1 { font-size:18px; margin:0; }
+    header .spacer { flex:1; }
+    main { max-width:1280px; margin:0 auto; padding:20px 24px 60px; }
+    section.card { border:1px solid var(--bd); border-radius:8px; margin-bottom:22px; overflow:hidden; }
+    section.card > h2 { margin:0; padding:10px 16px; background:var(--bg); border-bottom:1px solid var(--bd); font-size:15px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .card-body { padding:16px; }
+    textarea { width:100%; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; padding:10px; border:1px solid var(--bd); border-radius:6px; resize:vertical; }
+    button, .btn { display:inline-block; border:1px solid var(--bd); background:var(--bg); border-radius:6px; padding:6px 14px; font-size:14px; cursor:pointer; text-decoration:none; color:inherit; }
+    button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+    button.danger { color:var(--red); border-color:var(--red); background:#fff; }
+    button.confirm { background:var(--green); border-color:var(--green); color:#fff; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    @media (max-width:900px){ .grid2{grid-template-columns:1fr;} }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th,td { border:1px solid var(--bd); padding:5px 9px; text-align:left; vertical-align:top; }
+    th { background:var(--bg); }
+    td.no, th.no { width:56px; text-align:right; color:#57606a; font-variant-numeric:tabular-nums; }
+    tr.pending td { background:#fff8e1; }
+    .tag { display:inline-block; font-size:12px; border-radius:999px; padding:1px 9px; font-weight:600; }
+    .tag.pending { background:#fff1c2; color:var(--amber); border:1px solid #d4a72c66; }
+    .tag.done { background:#dafbe1; color:var(--green); border:1px solid #2da44e55; }
+    .tag.todo { background:#eaeef2; color:#57606a; border:1px solid var(--bd); }
+    .flash { border-radius:6px; padding:9px 14px; margin-bottom:10px; border:1px solid; }
+    .flash.error { background:#ffebe9; border-color:#ff818266; color:var(--red); }
+    .flash.info { background:#ddf4ff; border-color:#54aeff66; color:#0a3069; }
+    .seg { border:1px solid var(--bd); border-radius:8px; margin-bottom:14px; }
+    .seg.confirmed { border-color:#2da44e88; }
+    .seg-head { padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--bd); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .seg.confirmed .seg-head { background:#f0fdf4; }
+    .seg-body { padding:12px 14px; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:900px){ .seg-body{grid-template-columns:1fr;} }
+    .seg-text { white-space:pre-wrap; background:#fff; border:1px solid var(--bd); border-radius:6px; padding:9px 11px; margin:0; }
+    .seg-meta { font-size:12px; color:#57606a; }
+    .pairs-line { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; color:#57606a; }
+    .muted { color:#57606a; }
+    .pending-list code { background:var(--bg); border:1px solid var(--bd); border-radius:4px; padding:1px 6px; margin:2px; display:inline-block; }
+    form.inline { display:inline; }
+    .hint { font-size:12px; color:#57606a; margin-top:6px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>双语字幕分段编校台</h1>
+  <span class="muted" style="color:#adbac7">拆句不同的两份定稿字幕 → 可入库双语片段</span>
+  <span class="spacer"></span>
+  <a class="btn" style="color:#fff;border-color:#8b949e" href="{{ url_for('export_csv') }}">下载已确认片段 CSV</a>
+  <form class="inline" method="post" action="{{ url_for('reset') }}"
+        onsubmit="return confirm('确定清空全部字幕、对应关系与确认记录吗？');">
+    <button type="submit" class="danger">清空工作区</button>
+  </form>
+</header>
+
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, msg in messages %}
+      <div class="flash {{ category }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <section class="card">
+    <h2>1. 粘贴两侧定稿字幕（每行一条，保存后自动按行编号）</h2>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('import_subtitles') }}">
+        <div class="grid2">
+          <div>
+            <strong>左侧字幕（{{ lines1|length }} 行）</strong>
+            <textarea name="l1_text" rows="8" placeholder="左侧语言字幕，一行一条">{{ meta['l1_text'] }}</textarea>
+          </div>
+          <div>
+            <strong>右侧字幕（{{ lines2|length }} 行）</strong>
+            <textarea name="l2_text" rows="8" placeholder="右侧语言字幕，一行一条">{{ meta['l2_text'] }}</textarea>
+          </div>
+        </div>
+        <p>
+          <button class="primary" type="submit">保存 / 更新字幕</button>
+          {% if not has_data %}
+            <button type="submit" formaction="{{ url_for('load_sample') }}">载入网页可操作样例</button>
+          {% else %}
+            <button type="submit" formaction="{{ url_for('load_sample') }}"
+                    onclick="return confirm('载入样例会覆盖当前工作区，确定继续吗？');">重新载入样例</button>
+          {% endif %}
+        </p>
+        <p class="hint">重新保存字幕后，若现有对应关系出现越界行号会整批退回并保留旧数据；保存成功则所有段需要重新确认。</p>
+      </form>
+    </div>
+  </section>
+
+  {% if has_data %}
+  <section class="card">
+    <h2>2. 带行号字幕（黄色行为未被任何段覆盖的「待对齐」行）</h2>
+    <div class="card-body">
+      <div class="grid2">
+        <table>
+          <thead><tr><th class="no">行号</th><th>左侧字幕</th></tr></thead>
+          <tbody>
+            {% for line in lines1 %}
+              <tr class="{{ 'pending' if loop.index in pending1 else '' }}">
+                <td class="no">{{ loop.index }}</td><td>{{ line }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th class="no">行号</th><th>右侧字幕</th></tr></thead>
+          <tbody>
+            {% for line in lines2 %}
+              <tr class="{{ 'pending' if loop.index in pending2 else '' }}">
+                <td class="no">{{ loop.index }}</td><td>{{ line }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="pending-list hint" style="margin-top:10px">
+        待对齐行 —— 左侧：
+        {% if pending1 %}{% for n in pending1 %}<code>{{ n }}</code>{% endfor %}{% else %}无{% endif %}
+        ；右侧：
+        {% if pending2 %}{% for n in pending2 %}<code>{{ n }}</code>{% endfor %}{% else %}无{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. 整表替换行号对应关系（一行可对应多行，每行一对：左侧行号 右侧行号）</h2>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('submit_pairs') }}">
+        <textarea name="pairs_text" rows="10" placeholder="例如：&#10;1, 1&#10;2, 2&#10;2, 3&#10;3-4">{{ meta['pairs_text'] }}</textarea>
+        <p class="hint">
+          支持逗号、制表符、冒号、箭头（-&gt;）、空白等分隔；空行与 # 开头的注释行会被忽略；重复行号对自动去重。
+          出现无法解析或行号不存在等无效对应时整批退回，旧对应与已确认清单保留，仍可下载原确认 CSV。
+        </p>
+        <button class="primary" type="submit">整表替换并重新分段</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>
+      4. 逐段确认
+      <span class="tag {{ 'done' if confirmed_count == total_count and total_count > 0 else 'todo' }}">
+        已确认 {{ confirmed_count }} / {{ total_count }} 段
+      </span>
+    </h2>
+    <div class="card-body">
+      {% if segments %}
+        {% for seg in segments %}
+        <div class="seg {{ 'confirmed' if seg.confirmed else '' }}">
+          <div class="seg-head">
+            <strong>第 {{ seg.seg_no }} 段</strong>
+            <span class="seg-meta">左侧行 {{ seg.l1_lo }}–{{ seg.l1_hi }} ｜ 右侧行 {{ seg.l2_lo }}–{{ seg.l2_hi }}</span>
+            <span class="pairs-line">段内对应：
+              {% for a, b in seg.pairs %}({{ a }}↔{{ b }}){% if not loop.last %} {% endif %}{% endfor %}
+            </span>
+            <span class="spacer" style="flex:1"></span>
+            {% if seg.confirmed %}
+              <span class="tag done">已确认{% if seg.confirmed_at %} · {{ seg.confirmed_at }}{% endif %}</span>
+            {% else %}
+              <span class="tag todo">待确认</span>
+              <form class="inline" method="post" action="{{ url_for('confirm_segment', segment_id=seg.id) }}">
+                <input type="hidden" name="fingerprint" value="{{ seg.fingerprint }}">
+                <button class="confirm" type="submit">确认本段</button>
+              </form>
+            {% endif %}
+          </div>
+          <div class="seg-body">
+            <p class="seg-text">{{ seg.l1_text }}</p>
+            <p class="seg-text">{{ seg.l2_text }}</p>
+          </div>
+        </div>
+        {% endfor %}
+        <p class="hint">
+          确认按钮携带该段的内容指纹。若该段两侧行号范围或段内对应发生过变化（即使后来改回原样），
+          旧页面的确认会被拒绝并提示刷新重审；其它一直未变的段仍可用旧页面正常确认。
+        </p>
+      {% else %}
+        <p class="muted">尚无对应关系或对应关系为空，请先在上方提交行号对应。</p>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <section class="card">
+    <div class="card-body">
+      <p class="muted">工作区为空：粘贴两侧字幕，或点击上方「载入网页可操作样例」快速体验完整流程。</p>
+    </div>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>
