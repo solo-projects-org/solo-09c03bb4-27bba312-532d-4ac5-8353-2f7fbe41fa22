@@ -111,23 +111,31 @@ def build_segments(
     # 以左侧区间为主序、右侧为次序
     components.sort(key=lambda c: (c["l1_lo"], c["l1_hi"], c["l2_lo"], c["l2_hi"]))
 
+    # 贪心扫描 + 栈式回并：
+    # 新分量与当前段在任一侧区间重叠、或右侧顺序反转时并入当前段；
+    # 并入后右侧区间可能向左扩张到更早的段，因此沿栈继续回并，
+    # 保证最终各段在两侧都不重叠且顺序一致。
     merged: List[dict] = []
     for comp in components:
-        if not merged:
-            merged.append(dict(comp))
-            continue
-        cur = merged[-1]
-        overlap_l1 = comp["l1_lo"] <= cur["l1_hi"]
-        overlap_l2 = not (comp["l2_hi"] < cur["l2_lo"] or comp["l2_lo"] > cur["l2_hi"])
-        order_inverted = comp["l2_lo"] < cur["l2_lo"]
-        if overlap_l1 or overlap_l2 or order_inverted:
-            cur["pairs"] = sorted(cur["pairs"] + comp["pairs"])
-            cur["l1_lo"] = min(cur["l1_lo"], comp["l1_lo"])
-            cur["l1_hi"] = max(cur["l1_hi"], comp["l1_hi"])
-            cur["l2_lo"] = min(cur["l2_lo"], comp["l2_lo"])
-            cur["l2_hi"] = max(cur["l2_hi"], comp["l2_hi"])
-        else:
-            merged.append(dict(comp))
+        cur = dict(comp)
+        while merged:
+            prev = merged[-1]
+            overlap_l1 = cur["l1_lo"] <= prev["l1_hi"]
+            overlap_l2 = not (
+                cur["l2_hi"] < prev["l2_lo"] or cur["l2_lo"] > prev["l2_hi"]
+            )
+            order_inverted = cur["l2_lo"] < prev["l2_lo"]
+            if not (overlap_l1 or overlap_l2 or order_inverted):
+                break
+            merged.pop()
+            cur = {
+                "pairs": sorted(prev["pairs"] + cur["pairs"]),
+                "l1_lo": min(prev["l1_lo"], cur["l1_lo"]),
+                "l1_hi": max(prev["l1_hi"], cur["l1_hi"]),
+                "l2_lo": min(prev["l2_lo"], cur["l2_lo"]),
+                "l2_hi": max(prev["l2_hi"], cur["l2_hi"]),
+            }
+        merged.append(cur)
 
     segments: List[dict] = []
     for index, seg in enumerate(merged, start=1):

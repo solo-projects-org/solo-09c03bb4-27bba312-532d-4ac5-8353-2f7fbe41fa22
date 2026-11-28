@@ -54,6 +54,7 @@
   <h1>双语字幕分段编校台</h1>
   <span class="muted" style="color:#adbac7">拆句不同的两份定稿字幕 → 可入库双语片段</span>
   <span class="spacer"></span>
+  <span class="muted" style="color:#adbac7">工作区版本 v{{ revision }}</span>
   <a class="btn" style="color:#fff;border-color:#8b949e" href="{{ url_for('export_csv') }}">下载已确认片段 CSV</a>
   <form class="inline" method="post" action="{{ url_for('reset') }}"
         onsubmit="return confirm('确定清空全部字幕、对应关系与确认记录吗？');">
@@ -91,7 +92,8 @@
                     onclick="return confirm('载入样例会覆盖当前工作区，确定继续吗？');">重新载入样例</button>
           {% endif %}
         </p>
-        <p class="hint">重新保存字幕后，若现有对应关系出现越界行号会整批退回并保留旧数据；保存成功则所有段需要重新确认。</p>
+        <p class="hint">重新保存字幕后，若现有对应关系出现越界行号会整批退回并保留旧数据；保存成功则所有段需要重新确认。
+          字幕、对应表与分段在同一事务中一起生效，另一窗口的并发保存会被检测并重算，不会留下新旧混搭的数据。</p>
       </form>
     </div>
   </section>
@@ -139,6 +141,7 @@
         <p class="hint">
           支持逗号、制表符、冒号、箭头（-&gt;）、空白等分隔；空行与 # 开头的注释行会被忽略；重复行号对自动去重。
           出现无法解析或行号不存在等无效对应时整批退回，旧对应与已确认清单保留，仍可下载原确认 CSV。
+          保存时会按当前实际生效的字幕重新校验并切段；若其它窗口同时保存过，系统会自动重算后重试。
         </p>
         <button class="primary" type="submit">整表替换并重新分段</button>
       </form>
